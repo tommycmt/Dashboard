@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>系統監控儀表板</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: #1a1a2e;
+            color: #eee;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        header {
+            background: linear-gradient(135deg, #16213e 0%, #0f3460 100%);
+            padding: 20px 30px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        h1 {
+            font-size: 1.5rem;
+            color: #00d9ff;
+        }
+        
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+        }
+        
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #4ade80;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .main-grid {
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            gap: 20px;
+        }
+        
+        .sidebar {
+            background: #16213e;
+            border-radius: 12px;
+            padding: 20px;
+            height: fit-content;
+        }
+        
+        .sidebar h2 {
+            font-size: 1rem;
+            margin-bottom: 15px;
+            color: #00d9ff;
+            border-bottom: 1px solid #0f3460;
+            padding-bottom: 10px;
+        }
+        
+        .monitor-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .monitor-btn {
+            background: #0f3460;
+            border: none;
+            color: #eee;
+            padding: 12px 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            text-align: left;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .monitor-btn:hover {
+            background: #1a4a7a;
+            transform: translateX(5px);
+        }
+        
+        .monitor-btn.active {
+            background: #00d9ff;
+            color: #1a1a2e;
+        }
+        
+        .monitor-btn .icon {
+            font-size: 1.1rem;
+        }
+        
+        .content {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .result-panel {
+            background: #16213e;
+            border-radius: 12px;
+            padding: 20px;
+            min-height: 400px;
+        }
+        
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .result-title {
+            font-size: 1.1rem;
+            color: #00d9ff;
+        }
+        
+        .result-actions {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .btn-primary {
+            background: #00d9ff;
+            color: #1a1a2e;
+        }
+        
+        .btn-primary:hover {
+            background: #00b8d9;
+        }
+        
+        .btn-secondary {
+            background: #4a5568;
+            color: #eee;
+        }
+        
+        .btn-secondary:hover {
+            background: #5a6578;
+        }
+        
+        .btn-success {
+            background: #4ade80;
+            color: #1a1a2e;
+        }
+        
+        .btn-success:hover {
+            background: #3bc96f;
+        }
+        
+        .result-content {
+            background: #0f0f1a;
+            border-radius: 8px;
+            padding: 15px;
+            font-family: "Consolas", "Monaco", monospace;
+            font-size: 0.85rem;
+            overflow-x: auto;
+            max-height: 500px;
+            overflow-y: auto;
+        }
+        
+        /* Dynamic Table Styles */
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+        }
+        
+        .data-table th,
+        .data-table td {
+            padding: 10px 12px;
+            text-align: left;
+            border-bottom: 1px solid #2d2d4a;
+        }
+        
+        .data-table th {
+            background: #1a1a3e;
+            color: #00d9ff;
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+        }
+        
+        .data-table tr:hover {
+            background: #1f1f3a;
+        }
+        
+        .data-table .value {
+            font-family: "Consolas", monospace;
+            color: #a5d6ff;
+        }
+        
+        .data-table .number {
+            text-align: right;
+            font-family: "Consolas", monospace;
+        }
+        
+        /* Status badges */
+        .badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        
+        .badge-running { background: #4ade80; color: #1a1a2e; }
+        .badge-stopped { background: #ef4444; color: #fff; }
+        .badge-ok { background: #22c55e; color: #fff; }
+        .badge-warning { background: #f59e0b; color: #1a1a2e; }
+        .badge-error { background: #ef4444; color: #fff; }
+        
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 300px;
+            color: #666;
+        }
+        
+        .empty-state .icon {
+            font-size: 3rem;
+            margin-bottom: 10px;
+        }
+        
+        /* Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .modal-overlay.active {
+            display: flex;
+        }
+        
+        .modal {
+            background: #16213e;
+            border-radius: 12px;
+            padding: 25px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        
+        .modal h3 {
+            color: #00d9ff;
+            margin-bottom: 15px;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 0.9rem;
+            color: #aaa;
+        }
+        
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: 10px;
+            background: #0f0f1a;
+            border: 1px solid #2d2d4a;
+            border-radius: 6px;
+            color: #eee;
+            font-size: 0.9rem;
+        }
+        
+        .form-group textarea {
+            min-height: 150px;
+            font-family: "Consolas", monospace;
+            resize: vertical;
+        }
+        
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            margin-top: 20px;
+        }
+        
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 40px;
+        }
+        
+        .loading.active {
+            display: block;
+        }
+        
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid #2d2d4a;
+            border-top-color: #00d9ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        /* JSON tree view for nested data */
+        .json-tree {
+            padding: 10px;
+        }
+        
+        .json-key {
+            color: #00d9ff;
+        }
+        
+        .json-string {
+            color: #a5d6ff;
+        }
+        
+        .json-number {
+            color: #f9c74f;
+        }
+        
+        .json-boolean {
+            color: #4ade80;
+        }
+        
+        .json-null {
+            color: #ef4444;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🖥️ 系統監控儀表板</h1>
+            <div class="status">
+                <span class="status-dot"></span>
+                <span>伺服器正常</span>
+            </div>
+        </header>
+        
+        <div class="main-grid">
+            <aside class="sidebar">
+                <h2>📊 監控項目</h2>
+                <div class="monitor-list" id="monitorList">
+                    <!-- Dynamic monitor buttons -->
+                </div>
+            </aside>
+            
+            <main class="content">
+                <div class="result-panel">
+                    <div class="result-header">
+                        <span class="result-title" id="resultTitle">選擇監控項目</span>
+                        <div class="result-actions">
+                            <button class="btn btn-secondary" id="refreshBtn" style="display: none;">
+                                🔄 重新整理
+                            </button>
+                            <button class="btn btn-primary" id="previewEmailBtn" style="display: none;">
+                                📧 郵件預覽
+                            </button>
+                            <button class="btn btn-success" id="sendEmailBtn" style="display: none;">
+                                📤 發送郵件
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="loading" id="loading">
+                        <div class="spinner"></div>
+                        <span>載入中...</span>
+                    </div>
+                    
+                    <div class="result-content" id="resultContent">
+                        <div class="empty-state">
+                            <div class="icon">📊</div>
+                            <p>點擊左側監控項目開始</p>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+    
+    <!-- Email Modal -->
+    <div class="modal-overlay" id="emailModal">
+        <div class="modal">
+            <h3>📧 郵件預覽</h3>
+            <form id="emailForm">
+                <div class="form-group">
+                    <label>收件人 (To)</label>
+                    <input type="email" id="emailTo" placeholder="recipient@example.com" required>
+                </div>
+                <div class="form-group">
+                    <label>主旨 (Subject)</label>
+                    <input type="text" id="emailSubject" readonly>
+                </div>
+                <div class="form-group">
+                    <label>郵件內容</label>
+                    <textarea id="emailBody" readonly></textarea>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" id="closeModal">關閉</button>
+                    <button type="button" class="btn btn-success" id="confirmSend">發送郵件</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // State
+        let currentMonitor = null;
+        let currentData = null;
+        const API_BASE = '';
+        
+        // DOM Elements
+        const monitorList = document.getElementById('monitorList');
+        const resultTitle = document.getElementById('resultTitle');
+        const resultContent = document.getElementById('resultContent');
+        const loading = document.getElementById('loading');
+        const refreshBtn = document.getElementById('refreshBtn');
+        const previewEmailBtn = document.getElementById('previewEmailBtn');
+        const sendEmailBtn = document.getElementById('sendEmailBtn');
+        const emailModal = document.getElementById('emailModal');
+        
+        // Initialize
+        async function init() {
+            await loadMonitors();
+            setupEventListeners();
+        }
+        
+        // Load available monitors
+        async function loadMonitors() {
+            try {
+                const response = await fetch(`${API_BASE}/api/monitors`);
+                const monitors = await response.json();
+                
+                monitorList.innerHTML = monitors.map(m => `
+                    <button class="monitor-btn" data-name="${m.name}" data-type="${m.type}">
+                        <span class="icon">${getMonitorIcon(m.name)}</span>
+                        <span>${m.name}</span>
+                    </button>
+                `).join('');
+            } catch (e) {
+                console.error('Failed to load monitors:', e);
+            }
+        }
+        
+        // Get icon for monitor
+        function getMonitorIcon(name) {
+            const icons = {
+                'Get-SystemInfo': '💻',
+                'Get-NetworkStatus': '🌐',
+                'Get-ServiceStatus': '⚙️',
+                'Get-ProcessList': '📋',
+                'Get-EventLogErrors': '⚠️'
+            };
+            return icons[name] || '📊';
+        }
+        
+        // Run monitor
+        async function runMonitor(name) {
+            currentMonitor = name;
+            showLoading(true);
+            
+            try {
+                const response = await fetch(`${API_BASE}/api/run/${name}`);
+                const data = await response.json();
+                currentData = data;
+                displayResult(name, data);
+            } catch (e) {
+                displayError(e.message);
+            } finally {
+                showLoading(false);
+            }
+        }
+        
+        // Display result
+        function displayResult(name, data) {
+            resultTitle.textContent = name;
+            
+            // Show action buttons
+            refreshBtn.style.display = 'inline-flex';
+            previewEmailBtn.style.display = 'inline-flex';
+            sendEmailBtn.style.display = 'inline-flex';
+            
+            // Try to render as table, otherwise JSON
+            const tableData = extractTableData(data);
+            
+            if (tableData) {
+                resultContent.innerHTML = renderTable(tableData);
+            } else {
+                resultContent.innerHTML = `<pre>${JSON.stringify(data, null, 2)}</pre>`;
+            }
+        }
+        
+        // Extract table-friendly data from JSON
+        function extractTableData(data) {
+            // If data has an array property, use that
+            for (const key of Object.keys(data)) {
+                if (Array.isArray(data[key]) && data[key].length > 0) {
+                    const firstItem = data[key][0];
+                    if (typeof firstItem === 'object' && firstItem !== null) {
+                        return {
+                            headers: Object.keys(firstItem),
+                            rows: data[key].map(item => Object.values(item))
+                        };
+                    }
+                }
+            }
+            
+            // If data itself is an array
+            if (Array.isArray(data) && data.length > 0) {
+                const firstItem = data[0];
+                if (typeof firstItem === 'object' && firstItem !== null) {
+                    return {
+                        headers: Object.keys(firstItem),
+                        rows: data.map(item => Object.values(item))
+                    };
+                }
+            }
+            
+            // If flat object, convert to single-row table
+            if (typeof data === 'object' && data !== null && !Array.isArray(data)) {
+                const headers = Object.keys(data);
+                const values = Object.values(data).map(v => {
+                    if (typeof v === 'object') return JSON.stringify(v);
+                    return v;
+                });
+                return {
+                    headers: headers,
+                    rows: [values]
+                };
+            }
+            
+            return null;
+        }
+        
+        // Render table
+        function renderTable(tableData) {
+            if (!tableData || !tableData.headers || !tableData.rows) {
+                return `<pre>${JSON.stringify(tableData, null, 2)}</pre>`;
+            }
+            
+            let html = '<table class="data-table"><thead><tr>';
+            tableData.headers.forEach(h => {
+                html += `<th>${h}</th>`;
+            });
+            html += '</tr></thead><tbody>';
+            
+            tableData.rows.forEach(row => {
+                html += '<tr>';
+                row.forEach((cell, i) => {
+                    const isNumber = typeof cell === 'number';
+                    const cellClass = isNumber ? 'value number' : 'value';
+                    html += `<td class="${cellClass}">${formatCell(cell)}</td>`;
+                });
+                html += '</tr>';
+            });
+            
+            html += '</tbody></table>';
+            return html;
+        }
+        
+        // Format cell value
+        function formatCell(value) {
+            if (value === null || value === undefined) return '<span class="json-null">null</span>';
+            if (typeof value === 'boolean') return `<span class="badge badge-${value ? 'ok' : 'error'}">${value}</span>`;
+            if (typeof value === 'object') return JSON.stringify(value);
+            return String(value);
+        }
+        
+        // Display error
+        function displayError(message) {
+            resultContent.innerHTML = `<div style="color: #ef4444;">錯誤: ${message}</div>`;
+        }
+        
+        // Show/hide loading
+        function showLoading(show) {
+            loading.classList.toggle('active', show);
+            if (show) {
+                resultContent.style.display = 'none';
+            } else {
+                resultContent.style.display = 'block';
+            }
+        }
+        
+        // Setup event listeners
+        function setupEventListeners() {
+            // Monitor buttons
+            monitorList.addEventListener('click', (e) => {
+                const btn = e.target.closest('.monitor-btn');
+                if (btn) {
+                    const name = btn.dataset.name;
+                    runMonitor(name);
+                }
+            });
+            
+            // Refresh
+            refreshBtn.addEventListener('click', () => {
+                if (currentMonitor) runMonitor(currentMonitor);
+            });
+            
+            // Preview email
+            previewEmailBtn.addEventListener('click', () => {
+                showEmailModal(false);
+            });
+            
+            // Send email
+            sendEmailBtn.addEventListener('click', () => {
+                showEmailModal(true);
+            });
+            
+            // Modal
+            document.getElementById('closeModal').addEventListener('click', () => {
+                emailModal.classList.remove('active');
+            });
+            
+            document.getElementById('confirmSend').addEventListener('click', sendEmail);
+            
+            emailModal.addEventListener('click', (e) => {
+                if (e.target === emailModal) {
+                    emailModal.classList.remove('active');
+                }
+            });
+        }
+        
+        // Show email modal
+        async function showEmailModal(sendAfter) {
+            if (!currentData) return;
+            
+            const to = document.getElementById('emailTo').value;
+            const subject = `Monitor Report: ${currentMonitor}`;
+            const body = `
+<h2>監控報告</h2>
+<p><strong>監控項目:</strong> ${currentMonitor}</p>
+<p><strong>時間:</strong> ${new Date().toLocaleString()}</p>
+<hr>
+<pre>${JSON.stringify(currentData, null, 2)}</pre>
+            `.trim();
+            
+            document.getElementById('emailSubject').value = subject;
+            document.getElementById('emailBody').value = body;
+            
+            emailModal.classList.add('active');
+            
+            if (sendAfter) {
+                // Auto send after preview
+            }
+        }
+        
+        // Send email via Outlook
+        async function sendEmail() {
+            const to = document.getElementById('emailTo').value;
+            const subject = document.getElementById('emailSubject').value;
+            const body = document.getElementById('emailBody').value;
+            
+            if (!to) {
+                alert('請輸入收件人');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_BASE}/api/email/send`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ to, subject, body })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    alert('✅ 郵件已開啟，請在 Outlook 中確認並發送');
+                    emailModal.classList.remove('active');
+                } else {
+                    alert('❌ 發送失敗: ' + result.error);
+                }
+            } catch (e) {
+                alert('❌ 錯誤: ' + e.message);
+            }
+        }
+        
+        // Start
+        init();
+    </script>
+</body>
+</html>
